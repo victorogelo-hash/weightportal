@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Weight Note / Packing List Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1117; --bg2: #010409; --surface: #161b22;
+    --border: #21262d; --border2: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --dim: #484f58;
+    --green: #00d4aa; --blue: #4f8ef7; --yellow: #f7c94f; --red: #f75f5f;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', system-ui, sans-serif; min-height: 100vh; display: flex; }
+  input, select, button { font-family: inherit; }
+  input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
+
+  /* LAYOUT */
+  #sidebar {
+    width: 220px; min-height: 100vh; background: var(--bg2);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0;
+    position: sticky; top: 0; height: 100vh; overflow: hidden;
+  }
+  #sidebar-header { padding: 18px 16px 12px; border-bottom: 1px solid var(--border); }
+  #sidebar-header .sub { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  #sidebar-header .title { font-size: 19px; font-weight: 800; color: var(--green); letter-spacing: -0.5px; }
+  #report-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+  .report-item {
+    padding: 10px 16px; cursor: pointer;
+    border-left: 3px solid transparent; transition: all 0.15s;
+  }
+  .report-item:hover { background: #0d111788; }
+  .report-item.active { background: var(--surface); border-left-color: var(--green); }
+  .report-item .rname { font-weight: 600; font-size: 13px; color: var(--muted); }
+  .report-item.active .rname { color: var(--text); }
+  .report-item .rdate { font-size: 10px; color: var(--dim); margin-top: 2px; }
+  .report-item .rstats { font-size: 10px; color: var(--green); margin-top: 3px; }
+  .report-item .rdel { font-size: 10px; color: var(--red); cursor: pointer; margin-top: 3px; opacity: 0.7; display: none; }
+  .report-item.active .rdel { display: block; }
+  #sidebar-footer { padding: 12px; border-top: 1px solid var(--border); }
+  #btn-new {
+    width: 100%; background: var(--surface); border: 1px dashed var(--border2);
+    border-radius: 6px; color: var(--muted); padding: 8px 0; cursor: pointer;
+    font-size: 12px; transition: all 0.15s;
+  }
+  #btn-new:hover { border-color: var(--green); color: var(--green); }
+
+  /* MAIN */
+  #main { flex: 1; display: flex; flex-direction: column; min-height: 100vh; overflow: hidden; }
+  #topbar {
+    padding: 14px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+  #topbar input.rname-edit {
+    background: transparent; border: none; color: var(--text);
+    font-size: 18px; font-weight: 700; outline: none; font-family: inherit; min-width: 0;
+  }
+  #topbar .rdate-sub { font-size: 11px; color: var(--dim); margin-top: 1px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { background: var(--surface); border-radius: 20px; padding: 4px 12px; font-size: 12px; }
+  .pill span.label { color: var(--muted); }
+  .pill span.val { font-weight: 700; }
+
+  /* TABS */
+  #tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--bg2); }
+  .tab-btn {
+    background: none; border: none; border-bottom: 2px solid transparent;
+    color: var(--muted); padding: 10px 20px; cursor: pointer; font-size: 13px;
+    font-family: inherit; font-weight: 400; transition: color 0.15s; white-space: nowrap;
+  }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--green); font-weight: 600; }
+
+  /* CONTENT */
+  #content { flex: 1; overflow-y: auto; padding: 24px; }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 800px; margin-bottom: 24px; }
+  @media(max-width:600px){ .form-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { color: var(--muted); font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase; }
+  .field input, .field select {
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--text); padding: 7px 10px; font-size: 13px; outline: none; transition: border-color 0.15s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--green); }
+  .field select option { background: var(--surface); }
+
+  /* PKG SLIDER */
+  .pkg-slider-wrap { max-width: 800px; margin-bottom: 24px; }
+  .pkg-slider-wrap label { color: var(--muted); font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase; display: block; margin-bottom: 6px; }
+  .pkg-slider-wrap input[type=range] { width: 100%; accent-color: var(--green); }
+  .pkg-slider-wrap .ticks { display: flex; justify-content: space-between; color: var(--dim); font-size: 10px; margin-top: 2px; }
+
+  /* STATS ROW */
+  .stats-row { display: flex; gap: 12px; flex-wrap: wrap; max-width: 800px; }
+  .stat-card {
+    background: var(--bg); border-radius: 8px; padding: 14px 18px; flex: 1; min-width: 110px;
+    border: 1px solid var(--border); border-top-width: 3px;
+  }
+  .stat-card .slabel { color: var(--muted); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+  .stat-card .sval { font-size: 22px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .stat-card .sunit { font-size: 12px; color: var(--muted); margin-left: 3px; }
+
+  /* BAG GRID */
+  .bag-grid-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .bag-legend { font-size: 12px; color: var(--muted); }
+  #btn-demo {
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--muted); padding: 6px 14px; cursor: pointer; font-size: 12px; transition: all 0.15s;
+  }
+  #btn-demo:hover { border-color: var(--green); color: var(--green); }
+  #btn-clear {
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--muted); padding: 6px 14px; cursor: pointer; font-size: 12px; transition: all 0.15s; margin-left: 6px;
+  }
+  #btn-clear:hover { border-color: var(--red); color: var(--red); }
+  .bag-table-wrap { background: var(--bg2); border-radius: 8px; border: 1px solid var(--border); padding: 12px; overflow-x: auto; }
+  table.bag-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  table.bag-table th {
+    background: var(--surface); color: var(--muted); padding: 6px 8px;
+    border-bottom: 1px solid var(--border); text-align: center; font-weight: 600; letter-spacing: 0.5px; white-space: nowrap;
+  }
+  table.bag-table td { padding: 3px 4px; border-bottom: 1px solid var(--border); }
+  .bag-row { display: flex; align-items: center; gap: 4px; }
+  .bag-num { color: var(--dim); font-size: 10px; min-width: 24px; text-align: right; font-family: 'JetBrains Mono', monospace; }
+  .bag-input {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    color: var(--text); padding: 4px 6px; font-size: 12px; width: 70px; outline: none;
+    font-family: 'JetBrains Mono', monospace; transition: border-color 0.1s;
+  }
+  .bag-input:focus { border-color: var(--blue); }
+  .bag-input.heavy { background: #2d1a1a; border-color: #f75f5f55; color: var(--red); }
+  .bag-input.light { background: #1a2d22; border-color: #00d4aa55; color: var(--green); }
+
+  /* PRINT PREVIEW */
+  #print-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  #btn-print {
+    background: var(--green); border: none; border-radius: 6px; color: var(--bg);
+    padding: 8px 20px; cursor: pointer; font-size: 13px; font-weight: 700; font-family: inherit;
+  }
+  .preview-shell { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 32px #00000066; }
+  .print-doc { background: white; color: black; padding: 24px; font-family: Arial, sans-serif; font-size: 11px; max-width: 900px; margin: 0 auto; }
+  .print-title { text-align: center; font-weight: bold; font-size: 14px; border-bottom: 2px solid black; padding-bottom: 8px; margin-bottom: 10px; }
+  .print-meta { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  .print-meta td { padding: 2px 4px; }
+  .print-meta td.lbl { font-weight: bold; white-space: nowrap; width: 16%; }
+  .print-meta td.val { border-bottom: 1px solid black; }
+  .bag-print-table { width: 100%; border-collapse: collapse; border: 1px solid black; margin-bottom: 8px; font-size: 10px; }
+  .bag-print-table th { border: 1px solid black; padding: 3px; text-align: center; background: #f0f0f0; }
+  .bag-print-table td { border: 1px solid #ccc; padding: 2px 4px; text-align: center; }
+  .bag-print-table tr.totals td { font-weight: bold; background: #f0f0f0; border-color: black; }
+  .print-summary { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  .print-summary td { padding: 3px 6px; }
+  .print-summary td.lbl { font-weight: bold; white-space: nowrap; }
+  .print-summary td.val { border-bottom: 1px solid black; }
+  .print-sign { width: 100%; border-collapse: collapse; margin-top: 24px; }
+  .print-sign td { border-top: 1px solid black; padding: 4px; font-size: 11px; }
+
+  @media print {
+< truncated lines 162-392 >
+  </div>`;
+}
+
+function renderPrint(r){
+  const s = calcStats(r);
+  const COLS = 6, PER = 20;
+  const columns = Array.from({length:COLS},(_,c)=>r.bags.slice(c*PER,(c+1)*PER));
+
+  let thead = '<tr>';
+  for(let c=0;c<COLS;c++) thead+=<th colspan="2">No. Pkgs | KG</th>;
+  thead+='</tr>';
+
+  let tbody='';
+  for(let ri=0;ri<PER;ri++){
+    tbody+='<tr>';
+    for(let ci=0;ci<COLS;ci++){
+      const bag=columns[ci][ri];
+      if(!bag){tbody+='<td></td><td></td>';continue;}
+      tbody+=<td>${bag.pkgNo}</td><td>${bag.weight||''}</td>;
+    }
+    tbody+='</tr>';
+  }
+  // totals
+  tbody+='<tr class="totals">';
+  for(let ci=0;ci<COLS;ci++){
+    const tot=columns[ci].filter(b=>b.weight).reduce((s,b)=>s+parseFloat(b.weight),0);
+    tbody+=<td>TOTALS</td><td>${tot?tot.toFixed(2):''}</td>;
+  }
+  tbody+='</tr>';
+
+  return `<div>
+    <div id="print-bar">
+      <button id="btn-print">🖨️ Print</button>
+      <span style="color:var(--muted);font-size:12px">Use Ctrl+P / Cmd+P or the button to print</span>
+    </div>
+    <div class="preview-shell">
+      <div class="print-doc">
+        <div class="print-title">WEIGHT NOTE / PACKING LIST</div>
+        <table class="print-meta">
+          <tr><td class="lbl">JOB NO.:</td><td class="val">${escHtml(r.jobNo)}</td><td class="lbl">LINE NO.:</td><td class="val">${escHtml(r.lineNo)}</td></tr>
+          <tr><td class="lbl">OPERATION:</td><td class="val">${escHtml(r.operation)}</td><td class="lbl">CONTAINER/TRUCK:</td><td class="val">${escHtml(r.containerNo)} ${escHtml(r.truckNo)}</td></tr>
+          <tr><td class="lbl">VESSEL:</td><td class="val">${escHtml(r.vessel)}</td><td class="lbl">S/O:</td><td class="val">${escHtml(r.so)}</td></tr>
+          <tr><td class="lbl">DATE WEIGHED:</td><td class="val">${escHtml(r.dateWeighed)}</td><td class="lbl">L/C No.:</td><td class="val">${escHtml(r.lcNo)}</td></tr>
+          <tr><td class="lbl">WAREHOUSE:</td><td class="val">${escHtml(r.warehouse)}</td><td class="lbl">A/C M/S:</td><td class="val">${escHtml(r.acMs)}</td></tr>
+          <tr><td class="lbl">MARKING:</td><td class="val">${escHtml(r.marking)}</td><td class="lbl">PARKING:</td><td class="val">${escHtml(r.parking)}</td></tr>
+          <tr><td class="lbl">BAG TARE WT:</td><td class="val">${escHtml(r.bagTareWeight)} kg</td><td class="lbl">FROM/TO:</td><td class="val">${escHtml(r.fromTime)} – ${escHtml(r.toTime)} HRS</td></tr>
+        </table>
+        <table class="bag-print-table"><thead>${thead}</thead><tbody>${tbody}</tbody></table>
+        <table class="print-summary">
+          <tr><td class="lbl">Pkgs Weighed:</td><td class="val">${s.count}</td><td class="lbl">GROSS WEIGHT:</td><td class="val" style="font-weight:bold">${s.gross.toFixed(2)} kg</td></tr>
+          <tr><td class="lbl">AVERAGE WEIGHT:</td><td class="val">${s.avg.toFixed(2)} kg</td><td class="lbl">NET WEIGHT:</td><td class="val" style="font-weight:bold">${s.net.toFixed(2)} kg</td></tr>
+          <tr><td class="lbl">TARE WEIGHT:</td><td class="val">${escHtml(r.bagTareWeight)||'—'} kg</td><td></td><td></td></tr>
+        </table>
+        <table class="print-sign">
+          <tr>
+            <td style="width:50%">WEIGHING CLERK: ${escHtml(r.weighingClerk)}</td>
+            <td style="width:50%">SUPERVISOR: ${escHtml(r.supervisor)}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Bind Events ────────────────────────────────────────────────────────────
+function bindContentEvents(){
+  const r = getActive(); if(!r) return;
+
+  // Info form fields
+  document.querySelectorAll('[data-key]').forEach(el=>{
+    el.addEventListener('input', e=>{
+      const key = e.target.dataset.key;
+      r[key] = e.target.value;
+      renderTopbar(); renderSidebar();
+    });
+  });
+
+  // Pkg slider
+  const slider = document.getElementById('pkg-slider');
+  if(slider){
+    slider.addEventListener('input', e=>{
+      const n = parseInt(e.target.value);
+      r.totalPkgs = n;
+      document.getElementById('pkg-count-lbl').textContent = n;
+      const old = r.bags;
+      r.bags = Array.from({length:n},(_,i)=>old[i]||{pkgNo:i+1,weight:''});
+    });
+  }
+
+  // Bag inputs
+  document.querySelectorAll('.bag-input').forEach(el=>{
+    el.addEventListener('input', e=>{
+      const idx = parseInt(e.target.dataset.bidx);
+      r.bags[idx].weight = e.target.value;
+      const w = parseFloat(e.target.value);
+      e.target.className = 'bag-input' + (e.target.value===''?'':w>50.1?' heavy':w<49.9?' light':'');
+      renderTopbar(); renderSidebar();
+    });
+  });
+
+  // Demo/clear buttons
+  const btnDemo = document.getElementById('btn-demo');
+  if(btnDemo){
+    btnDemo.addEventListener('click', ()=>{
+      r.bags.forEach(b=>{ b.weight=(49.95+Math.random()*0.2).toFixed(2); });
+      renderContent(); renderTopbar(); renderSidebar();
+    });
+  }
+  const btnClear = document.getElementById('btn-clear');
+  if(btnClear){
+    btnClear.addEventListener('click', ()=>{
+      r.bags.forEach(b=>{ b.weight=''; });
+      renderContent(); renderTopbar(); renderSidebar();
+    });
+  }
+
+  // Print
+  const btnPrint = document.getElementById('btn-print');
+  if(btnPrint){ btnPrint.addEventListener('click', ()=>window.print()); }
+}
+
+function render(){
+  renderSidebar(); renderTopbar(); renderContent();
+}
+
+// ── Global Events ──────────────────────────────────────────────────────────
+document.getElementById('btn-new').addEventListener('click', ()=>{
+  const r = makeReport();
+  reports.push(r); activeId = r.id; currentTab='info'; render();
+});
+
+document.getElementById('report-list').addEventListener('click', e=>{
+  const item = e.target.closest('.report-item');
+  const del = e.target.dataset.del;
+  if(del){
+    reports = reports.filter(r=>r.id!==parseInt(del));
+    if(activeId===parseInt(del)) activeId = reports[0]?.id;
+    render(); return;
+  }
+  if(item){ activeId=parseInt(item.dataset.id); currentTab='info'; render(); }
+});
+
+document.getElementById('report-name-input').addEventListener('input', e=>{
+  const r = getActive(); if(r){ r.name=e.target.value; renderSidebar(); }
+});
+
+document.getElementById('tabs').addEventListener('click', e=>{
+  const btn = e.target.closest('.tab-btn');
+  if(!btn) return;
+  currentTab = btn.dataset.tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  renderContent();
+});
+
+// ── Init ───────────────────────────────────────────────────────────────────
+const first = makeReport();
+reports.push(first); activeId = first.id;
+render();
+</script>
+</body>
+</html>
